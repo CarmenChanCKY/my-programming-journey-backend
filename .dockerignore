@@ -3,4 +3,4 @@ dist
 .gitignore
 README.md
 .git
-!config/env/.env.development
+config/env/.env.*

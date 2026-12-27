@@ -13,11 +13,42 @@ const storage = multer.diskStorage({
   destination: os.tmpdir(),
   filename: (req, file, callback) => callback(null, `${file.originalname}`),
 });
-const upload = multer({ storage: storage });
+const MAX_UPLOAD_SIZE_BYTES = 8 * 1_000_000;
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_UPLOAD_SIZE_BYTES },
+});
+
+const uploadSingleFile = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  upload.single("file")(req, res, (error) => {
+    if (!error) {
+      next();
+      return;
+    }
+
+    if (
+      error instanceof multer.MulterError &&
+      error.code === "LIMIT_FILE_SIZE"
+    ) {
+      res.status(413).send({
+        success: false,
+        type: "error",
+        data: "File size cannot exceed 8 MB",
+      });
+      return;
+    }
+
+    next(error);
+  });
+};
 
 cmsUploaderRouter.post(
   "/",
-  upload.single("file"),
+  uploadSingleFile,
   async (req: Request, res: Response, next: NextFunction) => {
     if (!req.file || !req.file.path) {
       return res.send({
